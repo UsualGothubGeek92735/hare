@@ -1,7 +1,9 @@
-//! Messages exchanged between the two webviews and the Rust process.
+//! Messages exchanged between the webviews and the Rust process.
 //!
-//! The chrome (toolbar) and every page send JSON through `window.ipc.postMessage`.
-//! Rust sends state back with [`state_script`].
+//! The trusted toolbar sends JSON through `window.ipc.postMessage`.
+//! Page shortcuts use the same bridge, but must carry a per-process nonce that
+//! only the injected shortcut script knows about. Rust sends state back with
+//! [`state_script`].
 
 use serde::{Deserialize, Serialize};
 
@@ -24,13 +26,27 @@ pub enum Command {
     ZoomOut,
     ZoomReset,
     DevTools,
+    NewTab,
+    CloseTab {
+        #[serde(default)]
+        id: Option<u64>,
+    },
+    SelectTab {
+        id: u64,
+    },
+    NextTab,
+    PrevTab,
+    SelectTabIndex {
+        index: u8,
+    },
+    Quit,
 }
 
 impl Command {
-    /// Commands that are safe to accept from arbitrary web content.
+    /// Commands the injected page shortcut script is allowed to send.
     ///
-    /// Any page can call `window.ipc.postMessage`, so navigation and app
-    /// lifecycle commands are reserved for the trusted toolbar.
+    /// Even with a valid nonce, pages cannot navigate the browser, mark the
+    /// toolbar ready, or quit the application.
     pub fn is_page_safe(&self) -> bool {
         matches!(
             self,
@@ -45,18 +61,56 @@ impl Command {
                 | Command::ZoomOut
                 | Command::ZoomReset
                 | Command::DevTools
+                | Command::NewTab
+                | Command::CloseTab { .. }
+                | Command::NextTab
+                | Command::PrevTab
+                | Command::SelectTabIndex { .. }
         )
     }
 }
 
-/// Parse one IPC payload. Anything malformed is ignored.
+/// Parse a toolbar payload. The toolbar is local, trusted HTML.
 pub fn parse(message: &str) -> Option<Command> {
     serde_json::from_str(message).ok()
+}
+
+/// Parse a payload from page content, requiring the secret nonce.
+pub fn parse_page(message: &str, nonce: &str) -> Option<Command> {
+    let value: serde_json::Value = serde_json::from_str(message).ok()?;
+    if value.get("nonce").and_then(|value| value.as_str()) != Some(nonce) {
+        return None;
+    }
+    let command: Command = serde_json::from_value(value).ok()?;
+    command.is_page_safe().then_some(command)
+}
+
+/// Unguessable per-process token embedded in the injected shortcut script.
+///
+/// `RandomState` is seeded from the OS, so this does not need a crypto
+/// dependency.
+pub fn new_nonce() -> String {
+    use std::hash::{BuildHasher, RandomState};
+
+    let first = RandomState::new().hash_one(std::process::id());
+    let second = RandomState::new().hash_one(std::time::SystemTime::now());
+    format!("{first:016x}{second:016x}")
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TabInfo {
+    pub id: u64,
+    pub title: String,
+    pub url: String,
+    pub active: bool,
+    pub loading: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NavState {
+    pub tabs: Vec<TabInfo>,
     pub url: String,
     pub title: String,
     pub can_back: bool,
@@ -90,6 +144,14 @@ mod tests {
         assert_eq!(parse(r#"{"cmd":"back"}"#), Some(Command::Back));
         assert_eq!(parse(r#"{"cmd":"zoom-in"}"#), Some(Command::ZoomIn));
         assert_eq!(parse(r#"{"cmd":"dev-tools"}"#), Some(Command::DevTools));
+        assert_eq!(
+            parse(r#"{"cmd":"close-tab","id":7}"#),
+            Some(Command::CloseTab { id: Some(7) })
+        );
+        assert_eq!(
+            parse(r#"{"cmd":"close-tab"}"#),
+            Some(Command::CloseTab { id: None })
+        );
     }
 
     #[test]
@@ -100,16 +162,58 @@ mod tests {
     }
 
     #[test]
-    fn only_safe_commands_come_from_pages() {
-        assert!(Command::Back.is_page_safe());
-        assert!(Command::ZoomIn.is_page_safe());
-        assert!(!Command::Navigate { url: "x".into() }.is_page_safe());
-        assert!(!Command::Ready.is_page_safe());
+    fn page_messages_require_the_nonce() {
+        let nonce = "abc123";
+        assert_eq!(
+            parse_page(r#"{"cmd":"new-tab","nonce":"abc123"}"#, nonce),
+            Some(Command::NewTab)
+        );
+        assert_eq!(parse_page(r#"{"cmd":"new-tab"}"#, nonce), None);
+        assert_eq!(
+            parse_page(r#"{"cmd":"new-tab","nonce":"wrong"}"#, nonce),
+            None
+        );
+    }
+
+    #[test]
+    fn pages_cannot_navigate_or_quit_even_with_a_nonce() {
+        let nonce = "abc123";
+        assert_eq!(
+            parse_page(
+                r#"{"cmd":"navigate","url":"https://evil.example","nonce":"abc123"}"#,
+                nonce
+            ),
+            None
+        );
+        assert_eq!(
+            parse_page(r#"{"cmd":"quit","nonce":"abc123"}"#, nonce),
+            None
+        );
+        assert_eq!(
+            parse_page(r#"{"cmd":"ready","nonce":"abc123"}"#, nonce),
+            None
+        );
+    }
+
+    #[test]
+    fn nonces_look_random() {
+        let a = new_nonce();
+        let b = new_nonce();
+        assert_eq!(a.len(), 32);
+        assert!(a.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_ne!(a, b);
     }
 
     #[test]
     fn serializes_state_for_js() {
         let state = NavState {
+            tabs: vec![TabInfo {
+                id: 1,
+                title: "Example".into(),
+                url: "https://example.com".into(),
+                active: true,
+                loading: false,
+            }],
             url: "https://example.com".into(),
             title: "A \"quoted\" title".into(),
             can_back: true,
@@ -122,11 +226,13 @@ mod tests {
         assert!(script.contains(r#""canBack":true"#));
         assert!(script.contains(r#""canForward":false"#));
         assert!(script.contains(r#"\"quoted\""#));
+        assert!(script.contains(r#""active":true"#));
     }
 
     #[test]
     fn escapes_line_separators() {
         let state = NavState {
+            tabs: vec![],
             url: "https://example.com".into(),
             title: "a\u{2028}b".into(),
             can_back: false,

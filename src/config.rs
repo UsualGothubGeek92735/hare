@@ -24,6 +24,8 @@ pub struct Config {
     pub homepage: String,
     pub search_engine: String,
     pub zoom: f64,
+    /// Windows 11 Mica backdrop behind the title bar. Turn off on very slow VMs.
+    pub mica: bool,
 }
 
 impl Default for Config {
@@ -35,6 +37,7 @@ impl Default for Config {
             homepage: START_PAGE.to_string(),
             search_engine: DEFAULT_SEARCH.to_string(),
             zoom: 1.0,
+            mica: true,
         }
     }
 }
@@ -163,10 +166,10 @@ mod tests {
         let config = Config {
             window_width: f64::NAN,
             window_height: -4.0,
-            maximized: false,
             homepage: "   ".into(),
             search_engine: "javascript:alert(1)".into(),
             zoom: 99.0,
+            ..Config::default()
         }
         .sanitized();
 

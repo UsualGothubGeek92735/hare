@@ -5,14 +5,15 @@
 [![Release](https://github.com/UsualGothubGeek92735/hare/actions/workflows/release.yml/badge.svg)](https://github.com/UsualGothubGeek92735/hare/actions/workflows/release.yml)
 [![Latest release](https://img.shields.io/github/v/release/UsualGothubGeek92735/hare?label=download)](https://github.com/UsualGothubGeek92735/hare/releases/latest)
 
-Hare is a small, fast, no-nonsense browser: a Rust core, a minimal two-view UI,
-and Windows' own WebView2 engine underneath. It starts quickly, keeps one tab's
-worth of memory in use, and gets out of the way. Native **ARM64** and **x64**
+Hare is a small, fast, no-nonsense browser: a Rust core, a minimal WebView2-based
+UI, and a Chrome-flavoured glass toolbar. It starts quickly, keeps background
+tabs on a short leash, and gets out of the way. Native **ARM64** and **x64**
 builds are produced for every change.
 
 ```
   ┌──────────────────────────────────────────────────────────────┐
-  │  ←  →  ↻  ⌂   [ https://example.com                ]    →     │
+  │  [ tab ] [ tab ] [+]                                         │
+  │  ←  →  ↻   [ https://example.com                 ]        ⋮   │
   ├──────────────────────────────────────────────────────────────┤
   │                                                              │
   │                      the actual web page                     │
@@ -28,20 +29,33 @@ Rust with as little overhead as possible:
 
 - **Rust core.** No Node, no Electron, no bundled Chromium. The executable is a
   few megabytes.
-- **One shared WebView2 profile** for the toolbar and the page, so cookies,
+- **One shared WebView2 profile** for the toolbar and every tab, so cookies,
   cache and the browser process are shared.
-- **Two tiny views**, not an app framework: a 52 px toolbar and the page.
+- **Hidden tabs get a low-memory hint** and stay hidden; only the active tab is
+  painted.
 - **No background services**, no telemetry, no auto-updater, no extension
-  runtime, no tab graveyard eating RAM.
+  runtime.
+- **Animations stay on the compositor**: transforms and opacity only. There are
+  no idle animation loops, and decorative motion pauses when the window loses
+  focus. Glass is painted with gradients and specular edges, not expensive
+  backdrop blurs.
 - **ARM64-native** build for Windows-on-ARM, so it does not run under x64
   emulation on the Windows 11 ARM VM.
-- **Low-memory hint** when the window loses focus, via WebView2's
-  `MemoryUsageTargetLevel`.
+- **Real Windows 11 Mica** behind the title bar/frame.
 
 The heavy lifting (HTML, CSS, JavaScript, media) is Chromium in WebView2. Hare's
 own code is deliberately thin. That is the fastest practical design on a
 resource-constrained Windows VM; a brand-new engine would be neither fast nor
 compatible.
+
+## The glass
+
+Windows 11 Mica supplies the real window backdrop; the rest of the glass is
+painted in CSS: a tinted gradient base, a 1 px specular outline made with a
+masked gradient border, inner top highlights, and warm/cool colour bleeds. Tabs,
+the omnibox and the quick-action sheet animate with transforms and opacity only,
+so the effect stays cheap on a software-rendered VM. Motion respects
+`prefers-reduced-motion` and pauses when the window is inactive.
 
 ## Requirements
 
@@ -68,6 +82,11 @@ No installer, no registry writes. Settings live in
 | --- | --- |
 | `Ctrl+L` | Focus the address bar |
 | `Enter` | Navigate / search |
+| `Ctrl+T` | New tab |
+| `Ctrl+W` | Close tab |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
+| `Ctrl+1` … `Ctrl+8` | Jump to tab |
+| `Ctrl+9` | Last tab |
 | `Ctrl+R`, `F5` | Reload |
 | `Ctrl+H` | Home page |
 | `Alt+Left` / `Alt+Right` | Back / forward |
@@ -86,7 +105,8 @@ No installer, no registry writes. Settings live in
   "maximized": false,
   "homepage": "hare://start",
   "search_engine": "https://duckduckgo.com/?q=",
-  "zoom": 1.0
+  "zoom": 1.0,
+  "mica": true
 }
 ```
 
@@ -117,7 +137,7 @@ cargo test
 
 | File | Purpose |
 | --- | --- |
-| `src/browser.rs` | tao window, toolbar + content WebViews, event loop |
+| `src/browser.rs` | tao window, toolbar, tab lifecycle, WebViews, event loop |
 | `src/address.rs` | omnibox rules: URL vs. search vs. file path |
 | `src/ipc.rs` | JSON messages between the webviews and Rust |
 | `src/config.rs` | persistent settings |
@@ -131,12 +151,15 @@ GitHub release with checksums and notes.
 
 ## Known limitations / roadmap
 
-- One tab per window (by design for now - memory first).
 - No extension support (WebView2 does not expose a Chrome extension store).
 - No ad blocker yet; WebView2 resource interception is the next performance
   feature on the list.
+- Tabs stay alive when hidden (with a low-memory hint), so RAM grows with the
+  number of open tabs. Tab discarding is on the roadmap.
 - The toolbar is HTML in a WebView. It is small, but a native Win32 toolbar
   would save a few more megabytes.
+- The glass is CSS-painted over a real Mica title bar. A fully custom window
+  frame would allow glass behind the toolbar too.
 
 ## License
 

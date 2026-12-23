@@ -1,6 +1,6 @@
 [package]
 name = "hare"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.92"
 description = "A featherweight browser for Windows, written in Rust"
@@ -20,6 +20,7 @@ url = "2"
 
 [target.'cfg(windows)'.dependencies]
 tao = "0.38"
+window-vibrancy = "0.9"
 wry = { version = "0.58", features = ["devtools"] }
 
 [dev-dependencies]
