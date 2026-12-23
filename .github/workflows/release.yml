@@ -38,6 +38,8 @@ jobs:
           key: ${{ matrix.target }}
       - name: Build
         run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Test
+        run: cargo test --release --locked --target ${{ matrix.target }}
       - name: Package
         shell: pwsh
         run: |

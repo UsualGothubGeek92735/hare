@@ -525,6 +525,7 @@
   }, true);
 
   input.addEventListener('focus', function () {
+    setActions(false);
     input.value = state.url === 'hare://start' ? '' : state.url;
     input.select();
   });
