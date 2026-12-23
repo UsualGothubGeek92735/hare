@@ -50,12 +50,18 @@ compatible.
 
 ## The glass
 
-Windows 11 Mica supplies the real window backdrop; the rest of the glass is
-painted in CSS: a tinted gradient base, a 1 px specular outline made with a
-masked gradient border, inner top highlights, and warm/cool colour bleeds. Tabs,
-the omnibox and the quick-action sheet animate with transforms and opacity only,
-so the effect stays cheap on a software-rendered VM. Motion respects
-`prefers-reduced-motion` and pauses when the window is inactive.
+Hare's chrome is a floating glass deck: a translucent smoky layer, a masked
+1 px refractive rim, a bright top specular, and a highlight that follows the
+pointer (coalesced to one animation frame). On Windows 11 the toolbar WebView is
+transparent over real Mica, so the backdrop shows through; with `"mica": false`
+the chrome falls back to a painted gradient. Motion uses spring curves on
+transforms and opacity only, respects `prefers-reduced-motion`, and pauses when
+the window is inactive.
+
+It is inspired by the documented characteristics of Apple's Liquid Glass
+material - a translucent functional layer above content, concentric rounded
+shapes, specular response - but it is Hare's own CSS, not Apple code. Hare is
+not affiliated with Apple.
 
 ## Requirements
 

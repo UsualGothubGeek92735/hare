@@ -26,7 +26,7 @@ use crate::{
     ipc::{self, Command, NavState, TabInfo},
 };
 
-const TOOLBAR_HEIGHT: f64 = 78.0;
+const TOOLBAR_HEIGHT: f64 = 88.0;
 const CHROME_HTML: &str = include_str!("assets/chrome.html");
 const START_HTML: &str = include_str!("assets/start.html");
 const SHORTCUTS_JS: &str = include_str!("assets/shortcuts.js");
@@ -167,7 +167,12 @@ pub fn run() -> Result<(), Box<dyn Error>> {
 
     let nonce = ipc::new_nonce();
     let shortcuts_js = SHORTCUTS_JS.replace("__HARE_NONCE__", &nonce);
-    let chrome_html = CHROME_HTML.replace("/*__SHORTCUTS__*/", &shortcuts_js);
+    let chrome_html = CHROME_HTML
+        .replace("/*__SHORTCUTS__*/", &shortcuts_js)
+        .replace(
+            "__GLASS_MODE__",
+            if config.mica { "glass" } else { "opaque" },
+        );
 
     let webview_dir = Config::webview_dir().filter(|dir| std::fs::create_dir_all(dir).is_ok());
     let mut context = WebContext::new(webview_dir);
@@ -176,6 +181,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let toolbar = WebViewBuilder::new_with_web_context(&mut context)
         .with_html(chrome_html)
         .with_bounds(rect(0.0, 0.0, 900.0, TOOLBAR_HEIGHT))
+        .with_transparent(config.mica)
         .with_background_color((15, 17, 21, 255))
         .with_devtools(false)
         .with_hotkeys_zoom(false)
