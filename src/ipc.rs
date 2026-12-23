@@ -24,7 +24,29 @@ pub enum Command {
     ZoomOut,
     ZoomReset,
     DevTools,
-    Quit,
+}
+
+impl Command {
+    /// Commands that are safe to accept from arbitrary web content.
+    ///
+    /// Any page can call `window.ipc.postMessage`, so navigation and app
+    /// lifecycle commands are reserved for the trusted toolbar.
+    pub fn is_page_safe(&self) -> bool {
+        matches!(
+            self,
+            Command::Back
+                | Command::Forward
+                | Command::Reload
+                | Command::Stop
+                | Command::Home
+                | Command::FocusUrl
+                | Command::FocusPage
+                | Command::ZoomIn
+                | Command::ZoomOut
+                | Command::ZoomReset
+                | Command::DevTools
+        )
+    }
 }
 
 /// Parse one IPC payload. Anything malformed is ignored.
@@ -75,6 +97,14 @@ mod tests {
         assert_eq!(parse("not json"), None);
         assert_eq!(parse(r#"{"cmd":"definitely-not-real"}"#), None);
         assert_eq!(parse(r#"{"cmd":"navigate"}"#), None);
+    }
+
+    #[test]
+    fn only_safe_commands_come_from_pages() {
+        assert!(Command::Back.is_page_safe());
+        assert!(Command::ZoomIn.is_page_safe());
+        assert!(!Command::Navigate { url: "x".into() }.is_page_safe());
+        assert!(!Command::Ready.is_page_safe());
     }
 
     #[test]

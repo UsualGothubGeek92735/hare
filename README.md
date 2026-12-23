@@ -70,7 +70,6 @@ No installer, no registry writes. Settings live in
 | `Alt+Left` / `Alt+Right` | Back / forward |
 | `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
 | `F12` | DevTools |
-| `Ctrl+W` | Quit |
 | `Esc` | Stop loading |
 
 ## Configuration

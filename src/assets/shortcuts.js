@@ -16,7 +16,6 @@
     else if (ctrl && key === 'r') { event.preventDefault(); send('reload'); }
     else if (key === 'f5') { event.preventDefault(); send('reload'); }
     else if (ctrl && key === 'h') { event.preventDefault(); send('home'); }
-    else if (ctrl && key === 'w') { event.preventDefault(); send('quit'); }
     else if (ctrl && (key === '+' || key === '=')) { event.preventDefault(); send('zoom-in'); }
     else if (ctrl && key === '-') { event.preventDefault(); send('zoom-out'); }
     else if (ctrl && key === '0') { event.preventDefault(); send('zoom-reset'); }

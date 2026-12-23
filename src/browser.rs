@@ -97,7 +97,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .with_hotkeys_zoom(false)
         .with_ipc_handler(move |request| {
             if let Some(command) = ipc::parse(request.body()) {
-                let _ = proxy_content_ipc.send_event(AppEvent::Command(command));
+                // Pages share this bridge; only accept harmless commands.
+                if command.is_page_safe() {
+                    let _ = proxy_content_ipc.send_event(AppEvent::Command(command));
+                }
             }
         })
         .with_navigation_handler(move |url| {
@@ -118,7 +121,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         });
 
     content_builder = if starts_on_start_page {
-        content_builder.with_html(START_HTML)
+        content_builder.with_html(start_html(&config))
     } else {
         content_builder.with_url(&initial_url)
     };
@@ -220,10 +223,6 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                         state.dirty = true;
                     }
                     Command::DevTools => content.open_devtools(),
-                    Command::Quit => {
-                        persist(&window, &mut config, &state);
-                        *control_flow = ControlFlow::Exit;
-                    }
                 },
                 AppEvent::NavigationStarted(url) => {
                     if !is_internal_url(&url) {
@@ -269,6 +268,13 @@ fn round_zoom(value: f64) -> f64 {
     (value * 10.0).round() / 10.0
 }
 
+/// Start page with the configured search engine baked in as a JS string.
+fn start_html(config: &Config) -> String {
+    let base = serde_json::to_string(&config.search_engine)
+        .unwrap_or_else(|_| format!("\"{}\"", crate::config::DEFAULT_SEARCH));
+    START_HTML.replace("__SEARCH_BASE__", &base)
+}
+
 fn navigate(content: &WebView, config: &Config, state: &mut UiState, input: &str) {
     let Some(destination) = address::resolve(input, &config.search_engine) else {
         return;
@@ -278,7 +284,7 @@ fn navigate(content: &WebView, config: &Config, state: &mut UiState, input: &str
     };
 
     if url == START_PAGE {
-        let _ = content.load_html(START_HTML);
+        let _ = content.load_html(&start_html(config));
         state.url = START_PAGE.to_string();
         state.title = "New Tab".to_string();
         state.loading = false;

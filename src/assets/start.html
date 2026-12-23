@@ -97,16 +97,23 @@
 </main>
 <script>
 (function () {
+  var SEARCH_BASE = __SEARCH_BASE__;
+
   function go(value) {
+    value = (value || '').trim();
     if (!value) return;
-    if (window.ipc) window.ipc.postMessage(JSON.stringify({ cmd: 'navigate', url: value }));
+    var target = SEARCH_BASE.indexOf('{query}') !== -1
+      ? SEARCH_BASE.replace('{query}', encodeURIComponent(value))
+      : SEARCH_BASE + encodeURIComponent(value);
+    location.href = target;
   }
+
   document.getElementById('search').addEventListener('submit', function (event) {
     event.preventDefault();
-    go(document.getElementById('q').value.trim());
+    go(document.getElementById('q').value);
   });
   document.querySelectorAll('[data-url]').forEach(function (button) {
-    button.addEventListener('click', function () { go(button.getAttribute('data-url')); });
+    button.addEventListener('click', function () { location.href = button.getAttribute('data-url'); });
   });
 })();
 </script>

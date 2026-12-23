@@ -20,7 +20,7 @@ url = "2"
 
 [target.'cfg(windows)'.dependencies]
 tao = "0.38"
-wry = "0.58"
+wry = { version = "0.58", features = ["devtools"] }
 
 [dev-dependencies]
 tempfile = "3"
