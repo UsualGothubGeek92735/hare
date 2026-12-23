@@ -38,10 +38,7 @@ pub fn resolve(input: &str, search_base: &str) -> Option<Destination> {
     }
 
     if let Ok(url) = Url::parse(input) {
-        if matches!(
-            url.scheme(),
-            "http" | "https" | "file" | "about" | "data"
-        ) {
+        if matches!(url.scheme(), "http" | "https" | "file" | "about" | "data") {
             return Some(Destination::Url(input.to_string()));
         }
     }
@@ -160,7 +157,10 @@ mod tests {
 
     #[test]
     fn explicit_urls_are_kept() {
-        assert_eq!(url("https://example.com/a?b=c"), "https://example.com/a?b=c");
+        assert_eq!(
+            url("https://example.com/a?b=c"),
+            "https://example.com/a?b=c"
+        );
         assert_eq!(url("http://localhost:3000"), "http://localhost:3000");
         assert_eq!(url("about:blank"), "about:blank");
     }
@@ -206,6 +206,9 @@ mod tests {
 
     #[test]
     fn windows_paths_become_file_urls() {
-        assert_eq!(url(r"C:\Users\me\holiday.mp4"), "file:///C:/Users/me/holiday.mp4");
+        assert_eq!(
+            url(r"C:\Users\me\holiday.mp4"),
+            "file:///C:/Users/me/holiday.mp4"
+        );
     }
 }

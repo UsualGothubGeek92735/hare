@@ -49,10 +49,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let window = WindowBuilder::new()
         .with_title("Hare")
-        .with_inner_size(LogicalSize::new(
-            config.window_width,
-            config.window_height,
-        ))
+        .with_inner_size(LogicalSize::new(config.window_width, config.window_height))
         .with_min_inner_size(LogicalSize::new(480.0, 360.0))
         .with_maximized(config.maximized)
         .with_theme(Some(TaoTheme::Dark))
@@ -201,8 +198,8 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                     }
                     Command::FocusUrl => {
                         let _ = toolbar.focus();
-                        let _ = toolbar
-                            .evaluate_script("window.hareFocusUrl&&window.hareFocusUrl()");
+                        let _ =
+                            toolbar.evaluate_script("window.hareFocusUrl&&window.hareFocusUrl()");
                     }
                     Command::FocusPage => {
                         let _ = content.focus();
@@ -244,26 +241,24 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                     state.dirty = true;
                 }
             },
-            Event::MainEventsCleared => {
-                if state.dirty {
-                    state.dirty = false;
-                    let nav = NavState {
-                        url: state.url.clone(),
-                        title: state.title.clone(),
-                        can_back: content.can_go_back().unwrap_or(false),
-                        can_forward: content.can_go_forward().unwrap_or(false),
-                        loading: state.loading,
-                        zoom: state.zoom,
-                    };
-                    let _ = toolbar.evaluate_script(&ipc::state_script(&nav));
+            Event::MainEventsCleared if state.dirty => {
+                state.dirty = false;
+                let nav = NavState {
+                    url: state.url.clone(),
+                    title: state.title.clone(),
+                    can_back: content.can_go_back().unwrap_or(false),
+                    can_forward: content.can_go_forward().unwrap_or(false),
+                    loading: state.loading,
+                    zoom: state.zoom,
+                };
+                let _ = toolbar.evaluate_script(&ipc::state_script(&nav));
 
-                    let title = if state.title.trim().is_empty() {
-                        "Hare".to_string()
-                    } else {
-                        format!("{} - Hare", state.title)
-                    };
-                    window.set_title(&title);
-                }
+                let title = if state.title.trim().is_empty() {
+                    "Hare".to_string()
+                } else {
+                    format!("{} - Hare", state.title)
+                };
+                window.set_title(&title);
             }
             _ => {}
         }
@@ -299,9 +294,7 @@ fn navigate(content: &WebView, config: &Config, state: &mut UiState, input: &str
 
 fn persist(window: &Window, config: &mut Config, state: &UiState) {
     if !window.is_maximized() {
-        let size = window
-            .inner_size()
-            .to_logical::<f64>(window.scale_factor());
+        let size = window.inner_size().to_logical::<f64>(window.scale_factor());
         config.window_width = size.width;
         config.window_height = size.height;
     }

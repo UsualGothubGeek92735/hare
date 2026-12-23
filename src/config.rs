@@ -4,8 +4,7 @@
 //! Every field has a default so old or hand-edited files keep working.
 
 use std::{
-    fs,
-    io,
+    fs, io,
     path::{Path, PathBuf},
 };
 
@@ -40,7 +39,6 @@ impl Default for Config {
     }
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
 impl Config {
     /// Directory holding config and the WebView2 profile.
     pub fn dir() -> Option<PathBuf> {
@@ -108,8 +106,7 @@ impl Config {
             self.homepage = START_PAGE.to_string();
         }
         self.search_engine = self.search_engine.trim().to_string();
-        if !self.search_engine.starts_with("http://")
-            && !self.search_engine.starts_with("https://")
+        if !self.search_engine.starts_with("http://") && !self.search_engine.starts_with("https://")
         {
             self.search_engine = DEFAULT_SEARCH.to_string();
         }
@@ -132,9 +129,11 @@ mod tests {
     #[test]
     fn roundtrips_through_disk() {
         let dir = tempfile::tempdir().unwrap();
-        let mut config = Config::default();
-        config.window_width = 900.0;
-        config.zoom = 1.25;
+        let config = Config {
+            window_width: 900.0,
+            zoom: 1.25,
+            ..Config::default()
+        };
         config.save_to(dir.path()).unwrap();
 
         let loaded = Config::load_from(dir.path());

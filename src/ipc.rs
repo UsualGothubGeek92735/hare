@@ -10,7 +10,9 @@ use serde::{Deserialize, Serialize};
 pub enum Command {
     /// Toolbar finished loading and can receive state.
     Ready,
-    Navigate { url: String },
+    Navigate {
+        url: String,
+    },
     Back,
     Forward,
     Reload,
@@ -45,7 +47,9 @@ pub struct NavState {
 pub fn state_script(state: &NavState) -> String {
     let json = serde_json::to_string(state).unwrap_or_else(|_| "{}".to_string());
     // U+2028/U+2029 are valid JSON but were illegal in older JS string literals.
-    let json = json.replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029");
+    let json = json
+        .replace('\u{2028}', "\\u2028")
+        .replace('\u{2029}', "\\u2029");
     format!("window.hareSetState&&window.hareSetState({json});")
 }
 

@@ -1,4 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+// The UI is Windows-only, so the core modules look unused when building the
+// non-Windows test harness.
+#![cfg_attr(not(windows), allow(dead_code))]
 
 mod address;
 mod config;
