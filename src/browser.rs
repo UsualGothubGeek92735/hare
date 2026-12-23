@@ -168,6 +168,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
                         MemoryUsageLevel::Low
                     };
                     let _ = content.set_memory_usage_level(level);
+                    let _ = toolbar.set_memory_usage_level(level);
                 }
                 _ => {}
             },
@@ -270,8 +271,18 @@ fn round_zoom(value: f64) -> f64 {
 
 /// Start page with the configured search engine baked in as a JS string.
 fn start_html(config: &Config) -> String {
-    let base = serde_json::to_string(&config.search_engine)
+    let mut base = serde_json::to_string(&config.search_engine)
         .unwrap_or_else(|_| format!("\"{}\"", crate::config::DEFAULT_SEARCH));
+    // The value is embedded in a <script> block; keep it from closing the tag.
+    for (from, to) in [
+        ('<', "\\u003c"),
+        ('>', "\\u003e"),
+        ('&', "\\u0026"),
+        ('\u{2028}', "\\u2028"),
+        ('\u{2029}', "\\u2029"),
+    ] {
+        base = base.replace(from, to);
+    }
     START_HTML.replace("__SEARCH_BASE__", &base)
 }
 

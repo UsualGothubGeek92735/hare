@@ -144,8 +144,10 @@
   input.addEventListener('keydown', function (event) {
     if (event.key === 'Enter') {
       event.preventDefault();
-      send('navigate', { url: input.value });
-      input.blur();
+      if (input.value.trim()) {
+        send('navigate', { url: input.value });
+        input.blur();
+      }
     } else if (event.key === 'Escape') {
       event.preventDefault();
       input.blur();

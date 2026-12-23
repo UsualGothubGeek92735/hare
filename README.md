@@ -2,6 +2,9 @@
 
 **A featherweight browser for Windows, written in Rust.**
 
+[![Release](https://github.com/UsualGothubGeek92735/hare/actions/workflows/release.yml/badge.svg)](https://github.com/UsualGothubGeek92735/hare/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/UsualGothubGeek92735/hare?label=download)](https://github.com/UsualGothubGeek92735/hare/releases/latest)
+
 Hare is a small, fast, no-nonsense browser: a Rust core, a minimal two-view UI,
 and Windows' own WebView2 engine underneath. It starts quickly, keeps one tab's
 worth of memory in use, and gets out of the way. Native **ARM64** and **x64**
