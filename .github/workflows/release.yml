@@ -1,0 +1,122 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            arch: x64
+          # Free Windows-on-ARM runners are available for public repositories.
+          - runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Package
+        shell: pwsh
+        run: |
+          $dist = "dist"
+          New-Item -ItemType Directory -Force -Path $dist | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/hare.exe" $dist
+          Copy-Item README.md, LICENSE -Destination $dist
+          $zip = "hare-windows-${{ matrix.arch }}.zip"
+          Compress-Archive -Path "$dist/*" -DestinationPath $zip -Force
+          Get-FileHash $zip -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hare-${{ matrix.arch }}
+          path: hare-windows-${{ matrix.arch }}.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Compose release notes
+        id: compose
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          tag="v${version}-build.${GITHUB_RUN_NUMBER}"
+          previous=$(git tag --sort=-creatordate | head -n1 || true)
+          if [ -n "$previous" ]; then
+            changes=$(git log "$previous..HEAD" --no-merges --pretty='- %s (`%h`)')
+          else
+            changes=$(git log --no-merges --pretty='- %s (`%h`)' | head -n 40)
+          fi
+          if [ -z "$changes" ]; then
+            changes="- Rebuild of the current tree."
+          fi
+
+          {
+            printf '# Hare v%s (build %s)\n\n' "$version" "$GITHUB_RUN_NUMBER"
+            printf 'Featherweight browser for Windows, written in Rust. Native **ARM64** and **x64** builds.\n\n'
+            printf '## What changed\n\n%s\n\n' "$changes"
+            printf '## Downloads\n\n'
+            printf '| Platform | File | SHA-256 |\n| --- | --- | --- |\n'
+            for file in artifacts/*.zip; do
+              name=$(basename "$file")
+              sha=$(sha256sum "$file" | cut -d' ' -f1)
+              case "$name" in
+                *arm64*) platform="Windows 11/10 ARM64 (recommended for the Windows 11 ARM VM)";;
+                *) platform="Windows 11/10 x64";;
+              esac
+              printf '| %s | `%s` | `%s` |\n' "$platform" "$name" "$sha"
+            done
+            printf '\n## Install\n\n'
+            printf '1. Download the zip that matches your Windows architecture (ARM64 for the Windows 11 ARM VM).\n'
+            printf '2. Extract it anywhere, for example `%%LOCALAPPDATA%%\\Hare`.\n'
+            printf '3. Run `hare.exe`.\n\n'
+            printf 'Windows 11 ships the WebView2 runtime. On Windows 10, install it from <https://developer.microsoft.com/microsoft-edge/webview2/>.\n\n'
+            printf 'Built from commit `%s` by [workflow run %s](%s/%s/actions/runs/%s).\n' \
+              "${GITHUB_SHA:0:7}" "$GITHUB_RUN_NUMBER" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+          } > notes.md
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          cat notes.md
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.compose.outputs.tag }}" artifacts/*.zip \
+            --title "Hare v${{ steps.compose.outputs.version }} build ${{ github.run_number }}" \
+            --notes-file notes.md \
+            --target "$GITHUB_SHA"

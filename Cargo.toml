@@ -1,0 +1,33 @@
+[package]
+name = "hare"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.92"
+description = "A featherweight browser for Windows, written in Rust"
+license = "MIT"
+repository = "https://github.com/UsualGothubGeek92735/hare"
+authors = ["UsualGothubGeek92735"]
+
+[[bin]]
+name = "hare"
+path = "src/main.rs"
+
+[dependencies]
+directories = "6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+
+[target.'cfg(windows)'.dependencies]
+tao = "0.38"
+wry = "0.58"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

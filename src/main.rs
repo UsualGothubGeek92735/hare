@@ -1,0 +1,25 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod address;
+mod config;
+mod ipc;
+
+#[cfg(windows)]
+mod browser;
+
+fn main() {
+    #[cfg(windows)]
+    {
+        if let Err(error) = browser::run() {
+            eprintln!("hare: {error}");
+        }
+    }
+
+    #[cfg(not(windows))]
+    {
+        eprintln!(
+            "hare is a Windows browser (UI uses tao + WebView2).\n\
+             This build was compiled for a non-Windows host; run `cargo test` for the core logic."
+        );
+    }
+}

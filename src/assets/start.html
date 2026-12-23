@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Tab</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid; place-items: center;
+    background: radial-gradient(1100px 560px at 50% -12%, #2a1c17 0%, #121316 55%, #0e0f11 100%);
+    color: #eceef1;
+    font: 15px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  }
+  main { width: min(680px, calc(100vw - 48px)); transform: translateY(-4vh); }
+  .brand {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    margin-bottom: 22px;
+    font-size: 34px; font-weight: 600; letter-spacing: -.5px;
+  }
+  .brand svg { width: 38px; height: 38px; color: #ff7a45; }
+  .tag { text-align: center; color: #9aa0a8; margin: 0 0 26px; font-size: 13px; }
+  form {
+    display: flex; align-items: center; gap: 10px;
+    height: 52px; padding: 0 14px 0 16px;
+    background: #1d1f24;
+    border: 1px solid #33363d;
+    border-radius: 14px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.35);
+  }
+  form:focus-within {
+    border-color: #5a4034;
+    box-shadow: 0 12px 44px rgba(0,0,0,.45), 0 0 0 3px rgba(255,122,69,.12);
+  }
+  form svg { width: 18px; height: 18px; color: #8b919a; flex: none; }
+  input {
+    flex: 1; min-width: 0;
+    background: transparent; border: 0; outline: 0;
+    color: #eceef1; font: inherit; font-size: 16px;
+  }
+  input::placeholder { color: #767c85; }
+  kbd {
+    font: 11px/1 "Segoe UI", system-ui, sans-serif; color: #8b919a;
+    border: 1px solid #3a3e45; border-bottom-width: 2px;
+    border-radius: 5px; padding: 4px 6px;
+  }
+  .links { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px; }
+  .links button {
+    appearance: none;
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+    padding: 12px 10px;
+    background: #17191d;
+    border: 1px solid #2b2e34;
+    border-radius: 11px;
+    color: #cfd3d9; font: inherit; font-size: 13px;
+    cursor: pointer;
+  }
+  .links button:hover { background: #1e2126; border-color: #3a3e45; color: #fff; }
+  .links .dot {
+    width: 22px; height: 22px; border-radius: 6px;
+    display: grid; place-items: center;
+    background: #262a30; color: #ffb08f;
+    font-size: 12px; font-weight: 700;
+  }
+  .hint { text-align: center; color: #6d737c; font-size: 12px; margin-top: 22px; }
+  .hint b { color: #9aa0a8; font-weight: 600; }
+  @media (max-width: 520px) { .links { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 19c2-5 5-8 9-9 2-.5 4-.3 5 .5-1.5.3-2.6 1-3.3 2"/>
+      <path d="M4 12c1.5-3.5 4-6 7-7.2"/>
+      <circle cx="17.5" cy="6.5" r="1.3"/>
+    </svg>
+    hare
+  </div>
+  <div class="tag">fast, light, and out of your way</div>
+  <form id="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
+    </svg>
+    <input id="q" placeholder="Search the web" autocomplete="off" spellcheck="false" autofocus>
+    <kbd>Enter</kbd>
+  </form>
+  <div class="links">
+    <button data-url="https://github.com"><span class="dot">GH</span>GitHub</button>
+    <button data-url="https://www.wikipedia.org"><span class="dot">W</span>Wikipedia</button>
+    <button data-url="https://news.ycombinator.com"><span class="dot">Y</span>Hacker News</button>
+    <button data-url="https://lite.duckduckgo.com/lite/"><span class="dot">D</span>DuckDuckGo</button>
+  </div>
+  <div class="hint">Tip: <b>Ctrl+L</b> focuses the address bar &middot; <b>Ctrl+R</b> reloads</div>
+</main>
+<script>
+(function () {
+  function go(value) {
+    if (!value) return;
+    if (window.ipc) window.ipc.postMessage(JSON.stringify({ cmd: 'navigate', url: value }));
+  }
+  document.getElementById('search').addEventListener('submit', function (event) {
+    event.preventDefault();
+    go(document.getElementById('q').value.trim());
+  });
+  document.querySelectorAll('[data-url]').forEach(function (button) {
+    button.addEventListener('click', function () { go(button.getAttribute('data-url')); });
+  });
+})();
+</script>
+</body>
+</html>
